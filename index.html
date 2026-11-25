@@ -28,7 +28,7 @@ button{font:inherit;cursor:pointer}
 .st.ok i{background:var(--good)}.st.ok{color:var(--good)}
 .st.err i{background:var(--bad)}.st.err{color:var(--bad)}
 .st.warn i{background:var(--warn)}.st.warn{color:var(--warn)}
-.bar{display:flex;height:16px;border-radius:8px;overflow:hidden;background:var(--line);margin:16px 0 10px}
+.progress-wrap{margin-top:14px}.progress-label{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--mute);margin-bottom:5px}.progress-label b{color:var(--ink);font-variant-numeric:tabular-nums}.progress-track{height:10px;border-radius:99px;overflow:hidden;background:var(--line)}.progress-track i{display:block;height:100%;width:0;background:var(--good);border-radius:inherit;transition:width .25s ease}.progress-track.over i{background:var(--bad)}.bar{display:flex;height:16px;border-radius:8px;overflow:hidden;background:var(--line);margin:16px 0 10px}
 .bar i{display:block;height:100%}
 .row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
 .row3 div{font-size:13px;color:var(--mute);min-width:0}
@@ -57,7 +57,7 @@ h2{font-size:16px;margin:0 0 12px}
 .empty{color:var(--mute);text-align:center;padding:14px 0}
 .bud{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}
 .bud input{max-width:150px}
-.toast{position:fixed;left:0;right:0;bottom:calc(16px + env(safe-area-inset-bottom,0px));margin:0 auto;width:max-content;max-width:calc(100% - 32px);background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 14px;display:flex;gap:14px;align-items:center;font-size:14px;z-index:20}
+.toast{position:fixed;left:0;right:0;top:calc(12px + env(safe-area-inset-top,0px));margin:0 auto;width:max-content;max-width:calc(100% - 32px);background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 14px;display:flex;gap:14px;align-items:center;font-size:14px;z-index:1000;box-shadow:0 4px 18px #0003}
 .toast button{background:none;border:0;color:inherit;font-weight:800;text-decoration:underline;padding:0}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -77,6 +77,7 @@ h2{font-size:16px;margin:0 0 12px}
     </div>
     <div class="big" id="left">CHF 0.00</div>
     <div class="mute" id="sub">Lege unten ein Monatsbudget fest</div>
+    <div class="progress-wrap"><div class="progress-label"><span>Budgetfortschritt</span><b id="progressText">0 %</b></div><div class="progress-track" id="progressTrack" role="meter" aria-label="Budgetfortschritt" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="progressFill"></i></div></div>
     <div class="bar" id="bar"></div>
     <div class="row3">
       <div>Budget<b id="sb">CHF 0.00</b></div>
@@ -205,13 +206,15 @@ function save(){
     if (!success) {
       setStatus("err");
       note("Speichern fehlgeschlagen – Browser-Speicher voll.");
-      return;
+      return false;
     }
 
     setStatus("local");
+    return true;
   } catch(e) {
     setStatus("err");
     note("Speichern fehlgeschlagen: " + e.message);
+    return false;
   }
 
 }
@@ -245,14 +248,15 @@ $("bud").onchange=()=>{
 function addTx(t){
   S.tx=S.tx.filter(x=>x.id!==t.id).concat(t);
   if(P.del.includes(t.id))P.del=P.del.filter(x=>x!==t.id);else P.add.push(t);
-  render();save();
+  render();return save();
 }
 $("add").onclick=()=>{
   const a=parseFloat($("amt").value);
   if(!(a>0)){$("amt").focus();return}
   const d=$("date").value||today;
   ym=periodKey(d);
-  addTx({id:String(Date.now()),type,amt:a,cat:type=="E"?$("cat").value:"Einnahme",date:d,note:$("note").value.trim()});
+  const saved=addTx({id:String(Date.now()),type,amt:a,cat:type=="E"?$("cat").value:"Einnahme",date:d,note:$("note").value.trim()});
+  if(saved)note("Eintrag gespeichert");
   $("amt").value="";$("note").value="";$("amt").focus();
 };
 
@@ -313,6 +317,11 @@ function render(){
   $("left").classList.toggle("neg",left<0);
   $("sub").textContent=avail>0?(left<0?"Du liegst "+fmt(-left)+" über dem Budget":Math.round(exp/avail*100)+" % des Budgets ausgegeben"):"Lege unten ein Monatsbudget fest";
   $("sb").textContent=fmt(bud);$("si").textContent=fmt(inc);$("se").textContent=fmt(exp);
+  const pct=avail>0?Math.round(exp/avail*100):0;
+  $("progressText").textContent=avail>0?(pct>100?""+pct+" % · über Budget":""+pct+" %"):(exp>0?"Kein Budget festgelegt":"0 %");
+  $("progressFill").style.width=Math.min(pct,100)+"%";
+  $("progressTrack").classList.toggle("over",left<0);
+  $("progressTrack").setAttribute("aria-valuenow",String(Math.min(pct,100)));
 
   const by={};tx.filter(t=>t.type=="E").forEach(t=>by[t.cat]=(by[t.cat]||0)+t.amt);
   const base=Math.max(avail,exp,1);
@@ -336,4 +345,3 @@ if(window.claude&&window.claude.use){
 }else setStatus("file");
 </script>
 </body></html>
-
