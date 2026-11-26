@@ -18,7 +18,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Sora,system-u
 main{max-width:640px;margin:0 auto;padding-block:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:14px}
 .nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
-.nav b{font-size:18px}
+.nav b{font-size:18px;text-align:center}
 [hidden]{display:none!important}
 button{font:inherit;cursor:pointer}
 .tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -48,7 +48,7 @@ label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
 input,select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:11px 12px;min-height:44px}
 input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-@media(max-width:520px){main{padding-top:10px;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}.card{padding:14px;border-radius:15px}.grid{grid-template-columns:1fr}.row3{gap:5px}.row3 b{font-size:14px}.big{font-size:clamp(34px,11vw,50px)}#ring{width:80px;height:80px}.nav b{font-size:16px}.tools{gap:5px}.sh{padding:7px 10px}}
+@media(max-width:520px){main{padding-top:10px;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}.card{padding:14px;border-radius:15px}.grid{grid-template-columns:1fr}.row3{gap:5px}.row3 b{font-size:14px}.big{font-size:clamp(34px,11vw,50px)}#ring{width:80px;height:80px}.nav b{font-size:15px}.tools{gap:5px}.sh{padding:7px 10px}}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px}
 .seg button{line-height:1.25;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:10px;font-weight:600}
 .seg button.on{background:var(--acc);border-color:var(--acc);color:var(--bg)}
@@ -76,9 +76,9 @@ h2{font-size:16px;margin:0 0 12px}
 </head><body>
 <main>
   <div class="nav">
-    <button class="ib" id="prev" aria-label="Vorheriger Monat">‹</button>
-    <b id="mname">November 2026</b>
-    <button class="ib" id="next" aria-label="Nächster Monat">›</button>
+    <button class="ib" id="prev" aria-label="Vorheriger Zeitraum">‹</button>
+    <b id="mname">15. Nov. – 14. Dez. 2026</b>
+    <button class="ib" id="next" aria-label="Nächster Zeitraum">›</button>
   </div>
 
   <section class="card">
@@ -139,6 +139,14 @@ const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}ca
 const fmt=n=>new Intl.NumberFormat("de-CH",{style:"currency",currency:"CHF"}).format(n);
 const r2=n=>Math.round(n*100)/100;
 const pad=n=>String(n).padStart(2,"0");
+/* Abrechnungszeitraum: vom 15. bis zum 14. des Folgemonats. Er heisst nach dem Monat, in dem er beginnt. */
+const START=15;
+const periodOf=d=>{
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return"";
+  let[y,m,dd]=d.split("-").map(Number);
+  if(dd<START){m--;if(m<1){m=12;y--}}
+  return y+"-"+pad(m);
+};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
 /* Zustand: Startwerte stehen im HTML (Block "seed"); sobald auf dem Gerät gespeichert wurde, gilt dieser Stand. */
@@ -155,9 +163,9 @@ const now=new Date();
 const today=now.getFullYear()+"-"+pad(now.getMonth()+1)+"-"+pad(now.getDate());
 // Beim Öffnen den aktuellen Monat verwenden. Falls dort keine Buchungen liegen,
 // automatisch zum Monat der neuesten gespeicherten Buchung wechseln.
-const currentYM=today.slice(0,7);
+const currentYM=periodOf(today);
 const latestTxDate=S.tx.map(t=>t.date).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).sort().pop();
-let ym=(S.tx.some(t=>t.date.slice(0,7)===currentYM)||!latestTxDate)?currentYM:latestTxDate.slice(0,7);
+let ym=(S.tx.some(t=>periodOf(t.date)===currentYM)||!latestTxDate)?currentYM:periodOf(latestTxDate);
 let type="E";
 
 function setStatus(k){
@@ -212,7 +220,7 @@ $("cat").onchange=toggleNew;
 fillCats();
 $("date").value=today;
 
-function shift(d){let[y,m]=ym.split("-").map(Number);m+=d;if(m<1){m=12;y--}if(m>12){m=1;y++}ym=y+"-"+pad(m);$("date").value=ym===currentYM?today:ym+"-01";render()}
+function shift(d){let[y,m]=ym.split("-").map(Number);m+=d;if(m<1){m=12;y--}if(m>12){m=1;y++}ym=y+"-"+pad(m);$("date").value=ym===currentYM?today:ym+"-"+pad(START);render()}
 $("prev").onclick=()=>shift(-1);$("next").onclick=()=>shift(1);
 $("tE").onclick=()=>setType("E");$("tI").onclick=()=>setType("I");
 function setType(t){type=t;$("tE").classList.toggle("on",t=="E");$("tI").classList.toggle("on",t=="I");$("cat").disabled=t=="I";toggleNew()}
@@ -231,7 +239,7 @@ $("add").onclick=()=>{
   const a=r2(parseFloat($("amt").value));
   if(!(a>0)){$("amt").focus();return}
   const d=$("date").value||today;
-  ym=d.slice(0,7);
+  ym=periodOf(d);
   let cat=type=="E"?$("cat").value:"Einnahme";
   if(cat==="__new"){
     const n=$("newcat").value.trim().slice(0,24);
@@ -284,10 +292,11 @@ $("share").onclick=async()=>{
 
 function render(){
   const [y,m]=ym.split("-").map(Number);
-  $("mname").textContent=new Date(y,m-1,1).toLocaleDateString("de-CH",{month:"long",year:"numeric"});
+  const p0=new Date(y,m-1,START),p1=new Date(y,m,START-1),o={day:"numeric",month:"short"};
+  $("mname").textContent=p0.toLocaleDateString("de-CH",p0.getFullYear()!==p1.getFullYear()?{...o,year:"numeric"}:o)+" – "+p1.toLocaleDateString("de-CH",{...o,year:"numeric"});
   const bud=S.budget[ym]!==undefined?S.budget[ym]:S.lastBudget;
   if(document.activeElement!==$("bud"))$("bud").value=bud||"";
-  const tx=S.tx.filter(t=>t.date.startsWith(ym)).sort((a,b)=>b.date.localeCompare(a.date)||Number(b.id)-Number(a.id));
+  const tx=S.tx.filter(t=>periodOf(t.date)===ym).sort((a,b)=>b.date.localeCompare(a.date)||Number(b.id)-Number(a.id));
   const inc=r2(tx.filter(t=>t.type=="I").reduce((s,t)=>s+t.amt,0));
   const exp=r2(tx.filter(t=>t.type=="E").reduce((s,t)=>s+t.amt,0));
   const avail=r2(bud+inc),left=r2(avail-exp);
@@ -299,7 +308,7 @@ function render(){
     else{
       sub=Math.round(exp/avail*100)+" % des Budgets ausgegeben.";
       const d=new Date();
-      if(ym===currentYM&&left>0)sub+=" Pro Tag bleiben dir "+fmt(left/(new Date(y,m,0).getDate()-d.getDate()+1))+".";
+      if(ym===currentYM&&left>0)sub+=" Pro Tag bleiben dir "+fmt(left/Math.max(1,Math.round((p1-new Date(d.getFullYear(),d.getMonth(),d.getDate()))/864e5)+1))+".";
     }
   }
   $("sub").textContent=sub;
