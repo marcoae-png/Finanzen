@@ -52,6 +52,7 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outli
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px}
 .seg button{line-height:1.25;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:10px;font-weight:600}
 .seg button.on{background:var(--acc);border-color:var(--acc);color:var(--bg)}
+.msg{min-height:22px;margin-top:8px;font-size:14px;font-weight:600;color:var(--good);text-align:center}
 .add{width:100%;margin-top:12px;background:var(--ink);color:var(--bg);border:0;border-radius:12px;padding:13px;font-weight:600}
 h2{font-size:16px;margin:0 0 12px}
 .cat{display:flex;align-items:center;gap:10px;padding:8px 0}
@@ -70,7 +71,7 @@ h2{font-size:16px;margin:0 0 12px}
 .empty{color:var(--mute);text-align:center;padding:14px 0}
 .bud{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}
 .bud input{max-width:150px}
-.toast{position:fixed;left:0;right:0;bottom:calc(16px + env(safe-area-inset-bottom,0px));margin:0 auto;width:max-content;max-width:calc(100% - 32px);background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 14px;display:flex;gap:14px;align-items:center;font-size:14px;z-index:20}
+.toast{position:fixed;left:0;right:0;top:calc(12px + env(safe-area-inset-top,0px));margin:0 auto;width:max-content;max-width:calc(100% - 32px);background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 14px;display:flex;gap:14px;align-items:center;font-size:14px;z-index:20}
 .toast button{background:none;border:0;color:inherit;font-weight:800;text-decoration:underline;padding:0}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -118,6 +119,7 @@ h2{font-size:16px;margin:0 0 12px}
       <div id="newWrap" style="grid-column:1/-1" hidden><label for="newcat">Name der neuen Kategorie</label><input id="newcat" type="text" maxlength="24" placeholder="z. B. Geschenke"></div>
     </div>
     <button class="add" id="add">Eintrag speichern</button>
+    <div class="msg" id="addMsg" role="status" aria-live="polite"></div>
   </section>
 
   <section class="card">
@@ -160,7 +162,7 @@ if(saved&&Array.isArray(saved.tx))S={tx:saved.tx,budget:saved.budget||{},lastBud
 S.custom=(Array.isArray(S.custom)?S.custom:[]).filter(c=>Array.isArray(c)&&typeof c[0]==="string"&&c[0]).map(c=>[c[0].slice(0,24),String(c[1]||"#64748b")]);
 S.tx=S.tx.map(t=>({id:String(t.id),type:t.type==="I"?"I":"E",amt:Number(t.amt)||0,cat:String(t.cat||"Sonstiges"),date:String(t.date||""),note:String(t.note||"")}));
 
-let lastDeleted=null,toastT=null;
+let lastDeleted=null,toastT=null,msgT=null;
 const now=new Date();
 const today=now.getFullYear()+"-"+pad(now.getMonth()+1)+"-"+pad(now.getDate());
 // Beim Öffnen den aktuellen Monat verwenden. Falls dort keine Buchungen liegen,
@@ -180,7 +182,7 @@ function buildDoc(){
   const q=s=>document.querySelector(s);
   const state=JSON.stringify({tx:S.tx,budget:S.budget,lastBudget:S.lastBudget,custom:S.custom}).split("<").join("\\u003c");
   const m=q("main").cloneNode(true);
-  ["cats","list","bar","cat","ring"].forEach(i=>{m.querySelector("#"+i).innerHTML=""});
+  ["cats","list","bar","cat","ring","addMsg"].forEach(i=>{m.querySelector("#"+i).innerHTML=""});
   m.querySelector("#newWrap").setAttribute("hidden","");
   m.querySelector("#cat").removeAttribute("disabled");
   m.querySelector("#tE").className="on";m.querySelector("#tI").className="";
@@ -253,7 +255,8 @@ $("add").onclick=()=>{
   addTx({id:String(Date.now()),type,amt:a,cat,date:d,note:$("note").value.trim()});
   if(type=="E"){fillCats(cat);toggleNew()}
   $("amt").value="";$("note").value="";$("amt").focus();
-  note((type=="E"?"Ausgabe ":"Einnahme ")+fmt(a)+" gespeichert");
+  $("addMsg").textContent="✓ "+(type=="E"?"Ausgabe ":"Einnahme ")+fmt(a)+" gespeichert";
+  clearTimeout(msgT);msgT=setTimeout(()=>{$("addMsg").textContent=""},4000);
 };
 ["amt","date","note","newcat"].forEach(id=>$(id).addEventListener("keydown",e=>{if(e.key==="Enter")$("add").click()}));
 
